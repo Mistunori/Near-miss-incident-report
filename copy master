@@ -1,0 +1,124 @@
+// ============================================================
+// マスタを1シート内に15枚縦並びでコピー
+// ============================================================
+function copyMasterToMonthlySheet() {
+  const ss  = SpreadsheetApp.getActiveSpreadsheet();
+  const master = ss.getSheetByName("マスタ");
+
+  if (!master) {
+    SpreadsheetApp.getUi().alert("「マスタ」シートが見つかりません。");
+    return;
+  }
+
+  const ui = SpreadsheetApp.getUi();
+
+  // --- 月の入力 ---
+  const response = ui.prompt("月を入力", "何月分を作成しますか？（例: 4）", ui.ButtonSet.OK_CANCEL);
+  if (response.getSelectedButton() !== ui.Button.OK) return;
+
+  const month = parseInt(response.getResponseText());
+  if (isNaN(month) || month < 1 || month > 12) {
+    ui.alert("1〜12の数字を入力してください。");
+    return;
+  }
+
+  const year     = new Date().getFullYear();
+  const firstDay = new Date(year, month - 1, 1);
+  const COPIES   = 15;
+
+  // マスタのフォーム高さを動的に取得（使用行数）
+  const FORM_ROWS = master.getLastRow();  // 例: 24行
+  const GAP_ROWS  = 3; // フォーム間の余白行数
+
+  // --- 確認 ---
+  const confirm = ui.alert(
+    "確認",
+    `${year}年${month}月のシートに報告書を${COPIES}枚作成します。\n既存の「${month}月」シートがある場合は上書きされます。`,
+    ui.ButtonSet.YES_NO
+  );
+  if (confirm !== ui.Button.YES) return;
+
+  // --- 月シートの準備 ---
+  const sheetName = month + "月";
+  let monthSheet  = ss.getSheetByName(sheetName);
+  if (monthSheet) {
+    monthSheet.clear();
+    monthSheet.clearFormats();
+  } else {
+    monthSheet = ss.insertSheet(sheetName);
+  }
+
+  // マスタと同じ列幅をコピー
+  const maxCol = master.getLastColumn();
+  for (let col = 1; col <= maxCol; col++) {
+    monthSheet.setColumnWidth(col, master.getColumnWidth(col));
+  }
+
+  // タブ色もコピー
+  monthSheet.setTabColor(master.getTabColor());
+  monthSheet.getRange("A:G").setFontFamily("Noto Sans JP").setFontSize(10);
+
+  // --- フォームを15枚縦に並べる ---
+  const masterRange = master.getRange(1, 1, FORM_ROWS, maxCol);
+
+  for (let i = 0; i < COPIES; i++) {
+    const offsetRow = i * (FORM_ROWS + GAP_ROWS) + 1;
+
+    // マスタ範囲をまるごとコピー（書式・数式・入力規則すべて含む）
+    masterRange.copyTo(
+      monthSheet.getRange(offsetRow, 1),
+      SpreadsheetApp.CopyPasteType.PASTE_NORMAL,
+      false
+    );
+
+    // 行の高さもコピー
+    for (let r = 1; r <= FORM_ROWS; r++) {
+      monthSheet.setRowHeight(offsetRow + r - 1, master.getRowHeight(r));
+    }
+
+    // 報告日（C4）を該当月の1日に設定
+    monthSheet.getRange(offsetRow + 3, 3)  // C4 = 行4, 列3
+      .setValue(firstDay)
+      .setNumberFormat("yyyy/MM/dd");
+
+    // 発生日時（C7）はクリア（曜日数式 D7 はそのまま維持）
+    monthSheet.getRange(offsetRow + 6, 3).clearContent(); // C7
+
+    // フォーム間の余白行に連番ラベルを入れる
+    if (i < COPIES - 1) {
+      const gapRow = offsetRow + FORM_ROWS;
+      monthSheet.setRowHeight(gapRow,     6);
+      monthSheet.setRowHeight(gapRow + 1, 20);
+      monthSheet.setRowHeight(gapRow + 2, 6);
+
+      monthSheet.getRange(gapRow + 1, 2, 1, maxCol - 1).merge()
+        .setValue(`--- ${i + 2}件目 ---`)
+        .setHorizontalAlignment("center")
+        .setVerticalAlignment("middle")
+        .setFontColor("#AAAAAA")
+        .setFontSize(9)
+        .setBackground("#F9F9F9")
+        .setBorder(false, false, false, false, false, false);
+    }
+  }
+
+  // マスタを先頭・月シートをその隣に配置
+   ss.setActiveSheet(master);
+   ss.moveActiveSheet(1);
+   ss.setActiveSheet(monthSheet);
+   ss.moveActiveSheet(2);
+
+  ui.alert(`✅ ${month}月シートに報告書を${COPIES}枚作成しました！`);
+}
+
+// ============================================================
+// メニュー
+// ============================================================
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu("📋 ヒヤリハット")
+    .addItem("マスタシートを作成", "createProfessionalMasterSheet")
+    .addSeparator()
+    .addItem("月別シートを作成（15枚縦並び）", "copyMasterToMonthlySheet")
+    .addToUi();
+}
