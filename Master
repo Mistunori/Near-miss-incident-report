@@ -144,11 +144,10 @@ function createProfessionalMasterSheet() {
   //   WEEKDAY(date,1): 1=日, 2=月, 3=火, 4=水, 5=木, 6=金, 7=土
   sheet.getRange("D7")
     .setFormula('=IF(C7="","",CHOOSE(WEEKDAY(C7,1),"(日)","(月)","(火)","(水)","(木)","(金)","(土)"))')
-    .setBackground(C.autoBg)
-    .setFontColor(C.autoText)
+    .setBackground(C.inputBg)
+    .setFontColor(C.headerText)
     .setHorizontalAlignment("center")
-    .setVerticalAlignment("middle")
-    .setFontStyle("italic");
+    .setVerticalAlignment("middle");
   border("D7");
 
   // E7: 時ドロップダウン（7時〜18時）

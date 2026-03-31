@@ -26,8 +26,9 @@ function copyMasterToMonthlySheet() {
   const firstDay = new Date(year, month - 1, 1);
   const COPIES   = 15;
 
-  // マスタのフォーム高さを動的に取得（使用行数）
-  const FORM_ROWS = master.getLastRow();  // 例: 24行
+  // マスタのフォーム高さを動的に取得（下余白行を含む）
+  // getLastRow() はコンテンツのある最終行を返すため +1 で下余白行を含める
+  const FORM_ROWS = master.getLastRow() + 1;  // 例: 24行
   const GAP_ROWS  = 3; // フォーム間の余白行数
 
   // --- 確認 ---
@@ -49,7 +50,8 @@ function copyMasterToMonthlySheet() {
   }
 
   // マスタと同じ列幅をコピー
-  const maxCol = master.getLastColumn();
+  // getLastColumn() は右余白列G(7列目)を含まない場合があるため 7 以上を保証する
+  const maxCol = Math.max(master.getLastColumn(), 7);
   for (let col = 1; col <= maxCol; col++) {
     monthSheet.setColumnWidth(col, master.getColumnWidth(col));
   }
