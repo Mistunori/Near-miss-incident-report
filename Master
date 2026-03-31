@@ -1,0 +1,255 @@
+function createProfessionalMasterSheet() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = ss.getSheetByName("マスタ");
+
+  if (sheet) {
+    sheet.clear();
+    sheet.clearFormats();
+  } else {
+    sheet = ss.insertSheet("マスタ");
+  }
+
+  // ============================================================
+  // シート名から月を取得
+  // ============================================================
+  const sheetName  = sheet.getName();
+  const monthMatch = sheetName.match(/(\d{1,2})月/);
+  const targetMonth = monthMatch ? parseInt(monthMatch[1]) : new Date().getMonth() + 1;
+  const targetYear  = new Date().getFullYear();
+  const defaultDate = new Date(targetYear, targetMonth - 1, 1);
+
+  // ============================================================
+  // カラーパレット
+  // ============================================================
+  const C = {
+    titleBg:    "#3D3D3D",
+    titleText:  "#FFFFFF",
+    headerBg:   "#E8E8E8",
+    headerText: "#333333",
+    inputBg:    "#FFFFFF",   // 入力欄はすべて白
+    areaBg:     "#FFFFFF",   // テキストエリアも白
+    autoBg:     "#F0F0F0",   // 曜日（自動）
+    autoText:   "#555555",
+    border:     "#BBBBBB",
+    sectionBg:  "#F0F0F0",
+    sectionText:"#444444",
+    footerBg:   "#F5F5F5",
+    tab:        "#555555",
+  };
+
+  // ============================================================
+  // シート基本設定
+  // 列幅合計 B〜F = 100+190+70+145+145 = 650px
+  // ============================================================
+  sheet.setTabColor(C.tab);
+
+  sheet.setColumnWidth(1, 12);   // A: 左余白
+  sheet.setColumnWidth(2, 100);  // B: ラベル
+  sheet.setColumnWidth(3, 190);  // C: 入力 / 日付
+  sheet.setColumnWidth(4, 70);   // D: 曜日（自動）
+  sheet.setColumnWidth(5, 145);  // E: 時
+  sheet.setColumnWidth(6, 145);  // F: 分
+  sheet.setColumnWidth(7, 12);   // G: 右余白
+
+  sheet.getRange("A:G").setFontFamily("Noto Sans JP").setFontSize(10);
+
+  // ============================================================
+  // ヘルパー関数
+  // ============================================================
+  const border = (rangeStr) => {
+    sheet.getRange(rangeStr).setBorder(
+      true, true, true, true, false, false,
+      C.border, SpreadsheetApp.BorderStyle.SOLID
+    );
+  };
+
+  const setLabel = (rangeStr, text) => {
+    sheet.getRange(rangeStr)
+      .setValue(text)
+      .setBackground(C.headerBg)
+      .setFontWeight("bold")
+      .setFontColor(C.headerText)
+      .setHorizontalAlignment("center")
+      .setVerticalAlignment("middle");
+    border(rangeStr);
+  };
+
+  const setInput = (rangeStr) => {
+    const r = sheet.getRange(rangeStr);
+    r.setBackground(C.inputBg).setVerticalAlignment("middle");
+    border(rangeStr);
+    return r;
+  };
+
+  // ============================================================
+  // タイトル（行2）
+  // ============================================================
+  sheet.setRowHeight(1, 8);
+  sheet.setRowHeight(2, 36);
+
+  sheet.getRange("B2:F2").merge()
+    .setValue("ヒヤリハット報告書")
+    .setBackground(C.titleBg)
+    .setFontColor(C.titleText)
+    .setFontSize(14)
+    .setFontWeight("bold")
+    .setHorizontalAlignment("center")
+    .setVerticalAlignment("middle");
+  border("B2:F2");
+
+  // ============================================================
+  // 基本情報（行4〜7）
+  // ============================================================
+  sheet.setRowHeight(3, 6);
+  sheet.setRowHeights(4, 4, 26);
+
+  // 行4: 報告日 / 報告者
+  setLabel("B4", "報告日");
+  setInput("C4").setValue(defaultDate).setNumberFormat("yyyy/MM/dd");
+  setLabel("D4", "報告者");
+  sheet.getRange("E4:F4").merge();
+  setInput("E4:F4");
+
+  // 行5: クラス
+  setLabel("B5", "クラス");
+  sheet.getRange("C5:F5").merge();
+  setInput("C5:F5");
+
+  // 行6: 発生場所
+  setLabel("B6", "発生場所");
+  sheet.getRange("C6:F6").merge();
+  setInput("C6:F6");
+
+  // ============================================================
+  // 行7: 発生日時
+  //   C7: 日付カレンダー（M月d日）
+  //   D7: 曜日 自動表示（CHOOSE+WEEKDAY で確実に動作）
+  //   E7: 時ドロップダウン（7時〜18時）
+  //   F7: 分ドロップダウン（00分〜55分 5分刻み）
+  // ============================================================
+  sheet.setRowHeight(7, 26);
+
+  setLabel("B7", "発生日時");
+
+  // C7: 日付入力
+  setInput("C7").setNumberFormat("M月d日");
+  sheet.getRange("C7").setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireDate()
+      .setAllowInvalid(false)
+      .build()
+  );
+
+  // D7: 曜日（CHOOSE+WEEKDAY で確実表示）
+  //   WEEKDAY(date,1): 1=日, 2=月, 3=火, 4=水, 5=木, 6=金, 7=土
+  sheet.getRange("D7")
+    .setFormula('=IF(C7="","",CHOOSE(WEEKDAY(C7,1),"(日)","(月)","(火)","(水)","(木)","(金)","(土)"))')
+    .setBackground(C.autoBg)
+    .setFontColor(C.autoText)
+    .setHorizontalAlignment("center")
+    .setVerticalAlignment("middle")
+    .setFontStyle("italic");
+  border("D7");
+
+  // E7: 時ドロップダウン（7時〜18時）
+  const hourList = Array.from({length: 12}, (_, i) => (i + 7) + "時");
+  setInput("E7");
+  sheet.getRange("E7")
+    .setHorizontalAlignment("center")
+    .setDataValidation(
+      SpreadsheetApp.newDataValidation()
+        .requireValueInList(hourList, true)
+        .setAllowInvalid(false)
+        .build()
+    );
+
+  // F7: 分ドロップダウン（00分〜55分、5分刻み）
+  const minuteList = Array.from({length: 12}, (_, i) =>
+    (i * 5).toString().padStart(2, "0") + "分"
+  );
+  setInput("F7");
+  sheet.getRange("F7")
+    .setHorizontalAlignment("center")
+    .setDataValidation(
+      SpreadsheetApp.newDataValidation()
+        .requireValueInList(minuteList, true)
+        .setAllowInvalid(false)
+        .build()
+    );
+
+  // ============================================================
+  // 発生状況（行9〜14）
+  // ============================================================
+  sheet.setRowHeight(8, 6);
+  sheet.setRowHeight(9, 22);
+
+  sheet.getRange("B9:F9").merge()
+    .setValue("　1. 発生時の状況・内容")
+    .setBackground(C.sectionBg)
+    .setFontWeight("bold")
+    .setFontColor(C.sectionText)
+    .setHorizontalAlignment("left")
+    .setVerticalAlignment("middle");
+  border("B9:F9");
+
+  sheet.setRowHeights(10, 5, 22);
+  sheet.getRange("B10:F14").merge()
+    .setBackground(C.areaBg)
+    .setVerticalAlignment("top")
+    .setWrap(true);
+  border("B10:F14");
+
+  // ============================================================
+  // 原因・対策（行16〜21）
+  // ============================================================
+  sheet.setRowHeight(15, 6);
+  sheet.setRowHeight(16, 22);
+
+  sheet.getRange("B16:F16").merge()
+    .setValue("　2. 原因と今後の対策")
+    .setBackground(C.sectionBg)
+    .setFontWeight("bold")
+    .setFontColor(C.sectionText)
+    .setHorizontalAlignment("left")
+    .setVerticalAlignment("middle");
+  border("B16:F16");
+
+  sheet.setRowHeights(17, 5, 22);
+  sheet.getRange("B17:F21").merge()
+    .setBackground(C.areaBg)
+    .setVerticalAlignment("top")
+    .setWrap(true);
+  border("B17:F21");
+
+  // ============================================================
+  // フッター（行23）※確認欄は削除
+  // ============================================================
+  sheet.setRowHeight(22, 6);
+  sheet.setRowHeight(23, 16);
+  sheet.getRange("B23:F23").merge()
+    .setValue("園内使用限定　｜　ヒヤリハット報告書 v2.3")
+    .setBackground(C.footerBg)
+    .setFontColor("#AAAAAA")
+    .setFontSize(8)
+    .setHorizontalAlignment("center")
+    .setVerticalAlignment("middle");
+
+  // 下余白
+  sheet.setRowHeight(24, 12);
+
+  // ============================================================
+  // ドロップダウン（クラス・発生場所）
+  // ============================================================
+  sheet.getRange("C5:F5").setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList(["0歳児","1歳児","2歳児","3歳児","4歳児","5歳児"], true)
+      .setAllowInvalid(false).build()
+  );
+  sheet.getRange("C6:F6").setDataValidation(
+    SpreadsheetApp.newDataValidation()
+      .requireValueInList(["保育室","園庭","廊下","階段","遊戯室","散歩先","その他"], true)
+      .setAllowInvalid(false).build()
+  );
+
+  SpreadsheetApp.getUi().alert("✅ マスターシートを作成しました（" + targetMonth + "月）");
+}
